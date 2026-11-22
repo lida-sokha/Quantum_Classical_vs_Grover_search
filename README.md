@@ -18,16 +18,29 @@ Python, Qiskit, Qiskit Aer, Streamlit, NumPy, Matplotlib
 
 ## Project structure
 ```
-grover_dashboard/
-├── app.py              # Streamlit dashboard
+Quantum_Classical_vs_Grover_search/
+├── app.py                    # only calls the functions below
 ├── requirements.txt
-├── core/
-│   ├── classical.py    # linear search + trace
-│   ├── grover.py       # circuit, oracle, diffusion, iteration trace
-│   ├── noise.py        # depolarizing noise model
-│   └── analysis.py     # scaling analysis
-└── tests/
-    └── test_classical.py
+├── core/                     # the algorithms (unchanged)
+│   ├── classical.py
+│   ├── grover.py
+│   ├── noise.py
+│   └── analysis.py
+├── ui/                       # everything the user sees
+│   ├── __init__.py           # empty, needed so Python sees the folder
+│   ├── config.py             # colors and the noise level names
+│   ├── models.py             # Settings and Results containers
+│   ├── services.py           # cached calls into core/
+│   ├── plots.py              # all chart drawing
+│   ├── setup_panel.py        # Step 1: the settings form
+│   ├── results_panel.py      # Step 2: the two result cards
+│   └── tabs/
+│       ├── __init__.py       # empty
+│       ├── side_by_side.py
+│       ├── grover_steps.py
+│       ├── noise_tab.py
+│       ├── scaling_tab.py
+│       └── summary_tab.py
 ```
 
 ## Installation
