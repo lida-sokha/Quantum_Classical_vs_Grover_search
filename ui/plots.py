@@ -36,7 +36,8 @@ def classical_grid(N, classical, targets):
     """Grid of boxes: which items classical search checked."""
     cols = min(N, 16)
     grid = np.zeros(N, dtype=int)             # 0 not checked
-    grid[: classical["queries"]] = 1          # 1 checked, no match
+    for step in classical["trace"]:
+        grid[step["index"]] = 1               # 1 checked, no match
     if classical["found"] is not None:
         grid[classical["found"]] = 2          # 2 found
     for t in targets:

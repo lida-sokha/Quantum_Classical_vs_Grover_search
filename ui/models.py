@@ -15,6 +15,8 @@ class Settings:
     shots: int
     noise_name: str
     noise_p: float
+    classical_method: str = "Linear search"  
+    seed: int = 0  
 
 
 @dataclass

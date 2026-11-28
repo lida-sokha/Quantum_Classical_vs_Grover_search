@@ -5,7 +5,7 @@ from ui import plots
 def render(s, r):
     left, right = st.columns(2)
     with left:
-        st.markdown("**Classical: checks one item at a time**")
+        st.markdown(f"**Classical: {s.classical_method}**")
         plots.classical_grid(s.N, r.classical, s.targets)
         st.caption("Orange = checked and not a match. Green = found. Grey = never checked.")
         with st.expander("Show every step"):
