@@ -71,14 +71,32 @@ def iteration_curve(trace, k, opt):
     _show(fig)
 
 
-def noise_curve(noise_values, successes):
-    fig, ax = plt.subplots(figsize=(7, 3))
-    ax.plot(noise_values, [s * 100 for s in successes], color=QUANTUM, marker="o")
-    ax.set_xlabel("Noise level (error chance per gate)")
-    ax.set_ylabel("Success chance (%)")
+
+def noise_curve(noise_values, success_by_n):
+    """Compare noise effects for 3, 4, and 5 qubits."""
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+
+    for n, successes in success_by_n.items():
+        ax.plot(
+            noise_values,
+            [success * 100 for success in successes],
+            marker="o",
+            linewidth=2,
+            label=f"n = {n} ({2**n} items)"
+        )
+
+    ax.set_title("Effect of Quantum Noise on Grover Search")
+    ax.set_xlabel("Noise probability")
+    ax.set_ylabel("Success probability (%)")
+
     ax.set_ylim(0, 100)
+    ax.legend()
+    ax.grid(alpha=0.25)
+
     _clean(ax)
     _show(fig)
+
 
 
 def scaling_chart(sizes, rows):
