@@ -2,6 +2,8 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from qiskit import QuantumCircuit
+from qiskit.circuit import Gate
 import streamlit as st
 
 from core import classical as C
@@ -81,22 +83,54 @@ def _grover_tab(s, probs, success, ideal):
 
         _plot(draw, "Item", "Measured probability", "Measurement result (targets in blue)")
 
+        # ---------- Circuit ----------
+        st.markdown("**Grover circuit**")
+        qc = G.build(s.n, list(s.targets), s.iters, measure=True)
+
+        fig = qc.draw(output="mpl", fold=20, idle_wires=False, scale=0.8)
+        st.pyplot(fig, width="stretch")
+        plt.close(fig)
+        st.caption("The Grover circuit as built: superposition, then the oracle "
+                   "and diffuser repeated for each iteration.")
+
+def _noisy_circuit(qc, noisy_gates):
+    """Copy of qc with a noise box after every gate that receives noise.
+    1-qubit gates get a 'U noise' box, multi-qubit gates get a 'CX noise' box."""
+    out = QuantumCircuit(*qc.qregs, *qc.cregs)
+    for inst in qc.data:
+        op, qubits = inst.operation, inst.qubits
+        out.append(op, qubits, inst.clbits)
+        if op.name in ("measure", "barrier"):
+            continue
+        k = len(qubits)
+        if k == 1 and "u" in noisy_gates:
+            out.append(Gate("U noise", 1, []), qubits)
+        elif k >= 2 and "cx" in noisy_gates:
+            out.append(Gate("CX noise", k, []), qubits)
+    return out
 
 def _circuit_tab(s):
     with st.container(key="card_circuit_result"):
         section_header(3, "Grover circuit with noise")
         qc = G.build(s.n, list(s.targets), s.iters, measure=True)
-        _, circuit = prepare_noisy_circuit(qc, p=s.noise_p, noisy_gates=s.noisy_gates)
-        ops = dict(circuit.count_ops())
 
-        _metrics([("Depth", circuit.depth()), ("Total gates", sum(ops.values()))])
-        fig = circuit.draw(output="mpl", fold=20, idle_wires=False, scale=0.8)
+        has_gates = bool(s.noisy_gates)
+        shown = _noisy_circuit(qc, s.noisy_gates) if has_gates else qc
+
+        fig = shown.draw(output="mpl", fold=20, idle_wires=False, scale=0.8)
         st.pyplot(fig, width="stretch")
         plt.close(fig)
-        st.caption("The circuit is transpiled into U and CX gates. Noise is not drawn as "
-                   "extra gates: the simulator adds a depolarizing error after each "
-                   "selected gate type.")
-        st.json(ops)
+
+        if not has_gates:
+            st.caption("No noisy gates selected, so the circuit has no error boxes.")
+        elif s.noise_p == 0:
+            st.caption("**U noise** or **CX noise** boxes mark where errors would be added. The noise level is "
+                       "'None (ideal)', so no errors are applied in this run.")
+        else:
+            gates = " and ".join(g.upper() for g in s.noisy_gates)
+            st.caption(f"Each **U noise** or **CX noise** box marks a depolarizing error "
+                f"(p = {s.noise_p}) added after that type of gate. Gates without a "
+                "noise box are perfect.")
 
 
 def _compare_tab(s, run, expected, worst, success, ideal):
