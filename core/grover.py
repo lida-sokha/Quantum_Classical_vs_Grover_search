@@ -1,6 +1,7 @@
 import numpy as np
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Statevector
+import math
 
 def mcz(qc, n):
     if n == 1: qc.z(0); return
@@ -45,3 +46,8 @@ def process_trace(n, targets, max_iters):
         out.append({"iter": k, "probs": probs,
                     "p_target": float(sum(probs[t] for t in targets))})
     return out
+
+def ideal_success(N, M, k):
+    """Noise-free success probability after k iterations."""
+    theta = math.asin(math.sqrt(M / N))
+    return math.sin((2 * k + 1) * theta) ** 2

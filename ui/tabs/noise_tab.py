@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from ui.config import NOISE_LEVELS
-from ui.services import grover_probs
+from ui.noise_probs import grover_probs
 from core.noise import prepare_noisy_circuit
 from core import grover as G
 

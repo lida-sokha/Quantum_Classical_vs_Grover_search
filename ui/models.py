@@ -5,18 +5,18 @@ import numpy as np
 
 @dataclass
 class Settings:
-    """What the user chose in Step 1."""
-    n: int              # number of qubits
-    N: int              # list size (2**n)
-    targets: tuple      # item numbers to find
-    M: int              # number of targets
-    opt: int            # best number of Grover iterations
-    iters: int          # iterations actually used
-    shots: int
-    noise_name: str
-    noise_p: float
-    classical_method: str = "Linear search"  
-    seed: int = 0  
+    n: int
+    N: int
+    targets: tuple
+    M: int
+    opt: int
+    classical_method: str = "Linear search"
+
+    iters: int | None = None
+    shots: int = 2048
+    noise_name: str = "None (ideal)"
+    noise_p: float = 0.0
+    noisy_gates: tuple = ("u", "cx")
 
 
 @dataclass

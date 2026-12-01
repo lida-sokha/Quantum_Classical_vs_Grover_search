@@ -1,4 +1,5 @@
 import random
+import math
 
 def look_at(trace, space, i, target):
     """Look at item number i. This costs one query. Returns True if it is a target."""
@@ -98,3 +99,13 @@ def worst_queries(name, N, M):
     if name == "Random guessing (repeats allowed)":
         return 4 * N                      # it gives up after 4N guesses
     return N - M + 1                      # the target is the last item it checks
+
+def success_within(name, N, M, k):
+    """Chance the method has found a target after k queries."""
+    if k <= 0:
+        return 0.0
+    if name == "Random guessing (repeats allowed)":
+        return 1 - (1 - M / N) ** k
+    if k > N - M:
+        return 1.0
+    return 1 - math.comb(N - M, k) / math.comb(N, k)

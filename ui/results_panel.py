@@ -1,43 +1,200 @@
-"""Step 2: run both searches and show the two result cards."""
+"""Step 3: show both searches and compare them."""
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import streamlit as st
 
 from core import classical as C
-from core import analysis as A
-from ui.models import Settings, Results
-from ui.services import grover_probs
+from core import grover as G
+from core.noise import prepare_noisy_circuit
+from ui.config import NAVY, QUANTUM, PURPLE, BORDER, SECONDARY_TEXT, BAR_OFF, SLATE
+from ui.grover_cache import grover_probs
+from ui.models import Settings
+from ui.styles import section_header, callout
 
 
-def render_results(s: Settings) -> Results:
-    classical = C.run_method(s.classical_method, s.N, s.targets, s.seed)
-    probs, p_success = grover_probs(s.n, s.targets, s.iters, s.shots, s.noise_p)
-    row = A.scaling([s.N], s.M)[0]
-    row["classical_avg"] = C.expected_queries(s.classical_method, s.N, s.M)
-    row["classical_worst"] = C.worst_queries(s.classical_method, s.N, s.M)
+# ---------- small helpers ----------
 
-    st.subheader("Step 2. Results")
-    left, right = st.columns(2)
+def _theme() -> None:
+    plt.rcParams.update({
+        "figure.facecolor": "none", "axes.facecolor": "none", "savefig.transparent": True,
+        "text.color": NAVY, "axes.labelcolor": SECONDARY_TEXT,
+        "xtick.color": SECONDARY_TEXT, "ytick.color": SECONDARY_TEXT,
+        "axes.edgecolor": BORDER, "grid.color": BORDER,
+        "axes.spines.top": False, "axes.spines.right": False,
+        "legend.frameon": False, "font.size": 10,
+    })
 
-    with left.container(border=True):
-        st.markdown("#### :orange[Classical search]")
-        a, b = st.columns(2)
-        a.metric("Queries used", classical["queries"])
-        b.metric("Success", "100%" if classical["found"] is not None else "Missed")
-        st.caption(f"{s.classical_method}. Average for this size: "
-                   f"{row['classical_avg']:.1f} queries, worst case: {row['classical_worst']}.")
 
-    with right.container(border=True):
-        st.markdown("#### :blue[Grover search]")
-        a, b = st.columns(2)
-        a.metric("Queries used", s.iters)
-        b.metric("Success", f"{p_success:.0%}")
-        st.caption("Checks all items at once with quantum states. "
-                   "It can fail, so success is a probability.")
+def _plot(draw, xlabel, ylabel, title, size=(8, 3.2), legend=False):
+    """Make a figure, let `draw(ax)` fill it, style it and show it."""
+    fig, ax = plt.subplots(figsize=size)
+    draw(ax)
+    ax.set(xlabel=xlabel, ylabel=ylabel)
+    ax.set_title(title, fontsize=11, color=NAVY, loc="left", fontweight="bold")
+    ax.grid(axis="y", alpha=0.8)
+    ax.set_axisbelow(True)
+    if legend:
+        ax.legend(fontsize=8)
+    fig.tight_layout()
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
 
-    if s.iters > 0 and classical["queries"] > s.iters:
-        st.success(f"For this target, Grover used {s.iters} queries and classical used "
-                   f"{classical['queries']}. Grover's success chance was {p_success:.0%}.")
-    elif s.iters > 0:
-        st.info(f"For this target, classical needed only {classical['queries']} "
-                f"queries. Try other targets or a larger list to see the average case.")
 
-    return Results(classical=classical, probs=probs, p_success=p_success, row=row)
+def _metrics(items):
+    """items: [(label, value) or (label, value, help), ...] in one row."""
+    for col, (label, value, *h) in zip(st.columns(len(items)), items):
+        col.metric(label, value, help=h[0] if h else None)
+
+
+# ---------- tabs ----------
+
+def _classical_tab(s, run, expected, worst):
+    info = C.METHODS[s.classical_method]
+    with st.container(key="card_classical_result"):
+        section_header(1, s.classical_method)
+        st.write(info["about"])
+        if info["note"]:
+            st.caption(info["note"])
+        _metrics([("Complexity", info["big_o"]), ("Queries used", run["queries"]),
+                  ("Expected queries", f"{expected:.1f}"), ("Worst case", worst)])
+
+        st.dataframe(pd.DataFrame(run["trace"]), hide_index=True, width="stretch")
+
+
+def _grover_tab(s, probs, success, ideal):
+    with st.container(key="card_grover_result"):
+        section_header(2, "Grover search", alt=True)
+        _metrics([("Iterations", s.iters, f"Optimal is {s.opt}."), ("Shots", s.shots),
+                  ("Noisy gates", ", ".join(g.upper() for g in s.noisy_gates) or "none")])
+        _metrics([("Success (simulated)", f"{success:.1%}"),
+                  ("Success (ideal, no noise)", f"{ideal:.1%}",
+                   "sin²((2k+1)θ) with θ = arcsin(√(M/N))")])
+
+        items = np.arange(s.N)
+        colors = [QUANTUM if i in s.targets else BAR_OFF for i in items]
+
+        def draw(ax):
+            ax.bar(items, probs, color=colors)
+            if s.N <= 32:
+                ax.set_xticks(items)
+
+        _plot(draw, "Item", "Measured probability", "Measurement result (targets in blue)")
+
+
+def _circuit_tab(s):
+    with st.container(key="card_circuit_result"):
+        section_header(3, "Grover circuit with noise")
+        qc = G.build(s.n, list(s.targets), s.iters, measure=True)
+        _, circuit = prepare_noisy_circuit(qc, p=s.noise_p, noisy_gates=s.noisy_gates)
+        ops = dict(circuit.count_ops())
+
+        _metrics([("Depth", circuit.depth()), ("Total gates", sum(ops.values()))])
+        fig = circuit.draw(output="mpl", fold=20, idle_wires=False, scale=0.8)
+        st.pyplot(fig, width="stretch")
+        plt.close(fig)
+        st.caption("The circuit is transpiled into U and CX gates. Noise is not drawn as "
+                   "extra gates: the simulator adds a depolarizing error after each "
+                   "selected gate type.")
+        st.json(ops)
+
+
+def _compare_tab(s, run, expected, worst, success, ideal):
+    N, M, name = s.N, s.M, s.classical_method
+    with st.container(key="card_compare_result"):
+        section_header(4, "Classical vs Grover", alt=True)
+
+        st.dataframe(pd.DataFrame({
+            "": ["Queries (this run)", "Queries (average)", "Queries (worst)",
+                 "Success probability", "Complexity"],
+            name: [run["queries"], f"{expected:.1f}", worst,
+                   "100%" if run["found"] is not None else "0%", C.METHODS[name]["big_o"]],
+            "Grover": [s.iters, s.iters, s.iters, f"{success:.1%}", "O(√N)"],
+        }), hide_index=True, width="stretch")
+
+        col1, col2 = st.columns(2, gap="large")
+
+        with col1:
+            vals = [expected, worst, s.iters]
+
+            def bars(ax):
+                ax.bar(["Classical\n(average)", "Classical\n(worst)", "Grover"], vals,
+                       color=[NAVY, SLATE, QUANTUM], width=0.55)
+                for i, v in enumerate(vals):
+                    ax.text(i, v, f"{v:.1f}".rstrip("0").rstrip("."), ha="center",
+                            va="bottom", fontsize=9)
+
+            _plot(bars, "", "Queries", "Queries needed", size=(5, 3.4))
+
+        with col2:
+            ks = range(0, max(3 * s.opt, 4) + 1)
+
+            def curves(ax):
+                ax.plot(ks, [C.success_within(name, N, M, k) for k in ks],
+                        color=NAVY, linewidth=2, label="Classical")
+                ax.plot(ks, [G.ideal_success(N, M, k) for k in ks],
+                        color=QUANTUM, linewidth=2, label="Grover (ideal)")
+                ax.scatter([s.iters], [success], color=PURPLE, s=70, zorder=5,
+                           edgecolor="white", linewidth=1.5, label="Your Grover run")
+                ax.set_ylim(0, 1.05)
+
+            _plot(curves, "Queries / iterations", "Success probability",
+                  "Success for the same number of queries", size=(5, 3.4), legend=True)
+
+        st.caption(f"With {s.iters} queries a classical search would succeed with probability "
+                   f"{C.success_within(name, N, M, s.iters):.1%}. Grover reached {success:.1%}.")
+
+        ns = [k for k in range(2, 9) if M < 2 ** k]
+
+        def scaling(ax):
+            ax.plot(ns, [C.expected_queries(name, 2 ** k, M) for k in ns], marker="o",
+                    color=NAVY, linewidth=2, label=f"{name} (average)")
+            ax.plot(ns, [G.optimal_iters(2 ** k, M) for k in ns], marker="o",
+                    color=QUANTUM, linewidth=2, label="Grover (optimal iterations)")
+            ax.axvline(s.n, color=PURPLE, linestyle="--", alpha=0.8, label="Your n")
+            ax.set_xticks(ns)
+
+        _plot(scaling, "Qubits (n)", "Queries", f"How the cost grows (M = {M})", legend=True)
+
+        if s.noise_p > 0:
+            callout(f"<b>Noise lowered Grover's success</b> from {ideal:.1%} to {success:.1%}. "
+                    "Deeper circuits (more iterations or qubits) collect more errors.", "purple")
+
+
+# ---------- main ----------
+
+def render_results(s: Settings) -> None:
+    _theme()
+
+    run = C.run_method(s.classical_method, s.N, s.targets, seed=0)
+    expected = C.expected_queries(s.classical_method, s.N, s.M)
+    worst = C.worst_queries(s.classical_method, s.N, s.M)
+
+    with st.spinner("Running Grover simulation..."):
+        probs, success = grover_probs(s.n, s.targets, s.iters, s.shots, s.noise_p, s.noisy_gates)
+    ideal = G.ideal_success(s.N, s.M, s.iters)
+
+    best = int(np.argmax(probs))
+    hit = best in s.targets
+
+    st.markdown("#### Summary")
+    with st.container(key="summary"):
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Classical queries (this run)", run["queries"],
+                  help=f"{s.classical_method}. Average is {expected:.1f}.")
+        m2.metric("Grover oracle calls", s.iters, help="One oracle call per Grover iteration.")
+        m3.metric("Grover success", f"{success:.1%}", delta_color="off",
+                  delta=f"{(success - ideal) * 100:+.1f}% vs ideal" if s.noise_p > 0 else None)
+        with m4.container(key="answer_hit" if hit else "answer_miss"):
+            st.metric("Target", best)
+
+    st.write("")
+    t1, t2, t3, t4 = st.tabs(["Classical", "Grover", "Circuit", "Comparison"])
+    with t1:
+        _classical_tab(s, run, expected, worst)
+    with t2:
+        _grover_tab(s, probs, success, ideal)
+    with t3:
+        _circuit_tab(s)
+    with t4:
+        _compare_tab(s, run, expected, worst, success, ideal)

@@ -1,0 +1,21 @@
+[theme]
+base = "light"
+primaryColor = "#2563EB"                 # QUANTUM
+backgroundColor = "#F8FAFC"              # BACKGROUND
+secondaryBackgroundColor = "#FFFFFF"     # CARD_BACKGROUND
+textColor = "#101B32"                    # NAVY / TEXT
+linkColor = "#8B5CF6"                    # PURPLE
+borderColor = "#E2E8F0"                  # BORDER
+baseRadius = "10px"
+font = "sans serif"
+
+# Default colors for st.line_chart / st.bar_chart (series order)
+chartCategoricalColors = ["#2563EB", "#8B5CF6", "#101B32", "#94A3B8"]
+
+# Optional: dark navy sidebar for contrast
+[theme.sidebar]
+backgroundColor = "#101B32"
+secondaryBackgroundColor = "#1B2A4A"
+textColor = "#F8FAFC"
+primaryColor = "#8B5CF6"                 # purple reads better than blue on navy
+linkColor = "#8B5CF6"

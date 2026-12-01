@@ -1,7 +1,7 @@
 import numpy as np
 import streamlit as st
 from ui import plots
-from ui.services import grover_trace
+from ui.noise_probs import grover_trace
 
 
 def render(s, r):
