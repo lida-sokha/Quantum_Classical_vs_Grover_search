@@ -1,7 +1,7 @@
-streamlit>=1.35
-qiskit>=1.0
-qiskit-aer>=0.14
-numpy>=1.26
-matplotlib>=3.8
-pylatexenc>=2.10
-pytest>=8.0
+streamlit>=1.67
+qiskit>=2.6,<3.0
+qiskit-aer>=0.18
+numpy>=2.5
+pandas>=3.1
+matplotlib>=3.11
+pylatexenc>=2.11
