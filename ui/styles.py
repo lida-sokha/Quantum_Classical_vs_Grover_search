@@ -18,7 +18,7 @@ def apply_styles() -> None:
 
         /* Hero banner */
         .hero {{
-            background: linear-gradient(135deg, {NAVY} 0%, {QUANTUM} 65%, {PURPLE} 100%);
+            background: {NAVY};
             border-radius: 16px;
             padding: 2rem 2.25rem;
             color: #F8FAFC;
