@@ -59,7 +59,7 @@ def _classical_tab(s, run, expected, worst):
         if info["note"]:
             st.caption(info["note"])
         _metrics([("Complexity", info["big_o"]), ("Queries used", run["queries"]),
-                  ("Expected queries", f"{expected:.1f}"), ("Worst case", worst)])
+                  ("Average queries", f"{expected:.1f}"), ("Worst case", worst)])
 
         st.dataframe(pd.DataFrame(run["trace"]), hide_index=True, width="stretch")
 

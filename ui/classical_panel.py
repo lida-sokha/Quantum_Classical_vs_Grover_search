@@ -77,7 +77,7 @@ def render_setup() -> Settings | None:
 
             m1, m2 = st.columns(2)
             m1.metric(
-                "Expected queries", f"{C.expected_queries(method, N, M):.1f}",
+                "Average queries", f"{C.expected_queries(method, N, M):.1f}",
                 help="Average number of items checked.",
             )
             m2.metric(
