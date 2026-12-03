@@ -223,7 +223,7 @@ def render_results(s: Settings) -> None:
             st.metric("Target", best)
 
     st.write("")
-    t1, t2, t3, t4 = st.tabs(["Classical", "Grover", "Circuit", "Comparison"])
+    t1, t2, t3, t4 = st.tabs(["Classical", "Grover", "Circuit Noise", "Comparison"])
     with t1:
         _classical_tab(s, run, expected, worst)
     with t2:
