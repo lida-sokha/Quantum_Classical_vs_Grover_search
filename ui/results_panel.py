@@ -69,9 +69,6 @@ def _grover_tab(s, probs, success, ideal):
         section_header(2, "Grover search", alt=True)
         _metrics([("Iterations", s.iters, f"Optimal is {s.opt}."), ("Shots", s.shots),
                   ("Noisy gates", ", ".join(g.upper() for g in s.noisy_gates) or "none")])
-        _metrics([("Success (simulated)", f"{success:.1%}"),
-                  ("Success (ideal, no noise)", f"{ideal:.1%}",
-                   "sin²((2k+1)θ) with θ = arcsin(√(M/N))")])
 
         items = np.arange(s.N)
         colors = [QUANTUM if i in s.targets else BAR_OFF for i in items]

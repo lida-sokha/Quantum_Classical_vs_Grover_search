@@ -74,27 +74,30 @@ def render_setup_grover(settings: Settings) -> Settings | None:
                 "Noisy gate(s)",
                 options=list(NOISY_GATE_OPTIONS),
                 key="noisy_gate_labels",
-                help="Pick which gate types receive errors.",
+                disabled=(noise_p == 0),
+                help="Pick which gate types receive errors. "
+                     "Raise the noise level to enable this.",
             )
 
-            noisy_gates = tuple(sorted(
-                NOISY_GATE_OPTIONS[g] for g in st.session_state.noisy_gate_labels
-            ))
-
-            if "u" in noisy_gates:
-                st.caption("**U gate:** single-qubit depolarizing error.")
-            if "cx" in noisy_gates:
-                st.caption("**CX gate:** two-qubit depolarizing error.")
+            # With no noise, no gate can be noisy
+            if noise_p == 0:
+                noisy_gates = ()
+                st.caption("Raise the noise level to choose which gates are noisy.")
+            else:
+                noisy_gates = tuple(sorted(
+                    NOISY_GATE_OPTIONS[g] for g in st.session_state.noisy_gate_labels
+                ))
+                if "u" in noisy_gates:
+                    st.caption("**U gate:** single-qubit depolarizing error.")
+                if "cx" in noisy_gates:
+                    st.caption("**CX gate:** two-qubit depolarizing error.")
 
         # --- Bottom: summary ---
         st.divider()
-        if not noisy_gates:
-            st.info(
-                "No gates selected. The simulation will run without gate noise, "
-                "even when the noise level is increased."
-            )
-        elif noise_p == 0:
-            st.caption("Noise is off on this page. The noise experiments still compare every level.")
+        if noise_p == 0:
+            st.caption("Ideal simulation: no noise is applied.")
+        elif not noisy_gates:
+            st.info("No gates selected, so the simulation will run without gate noise.")
         else:
             gates_txt = " + ".join(g.upper() for g in noisy_gates)
             st.markdown(

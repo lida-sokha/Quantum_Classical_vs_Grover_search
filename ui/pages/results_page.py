@@ -1,11 +1,10 @@
 import streamlit as st
-from ui.results_panel import render_results
 
 
 def render():
-    settings = st.session_state.settings
+    from ui.results_panel import render_results   # imported only on this page
 
-    # Missing, stale from an older version, or Grover setup not finished yet
+    settings = st.session_state.settings
     if (
         settings is None
         or not hasattr(settings, "shots")
