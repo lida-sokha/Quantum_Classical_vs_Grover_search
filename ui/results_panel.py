@@ -9,7 +9,7 @@ import streamlit as st
 from core import classical as C
 from core import grover as G
 from core.noise import prepare_noisy_circuit
-from ui.config import NAVY, QUANTUM, PURPLE, BORDER, SECONDARY_TEXT, BAR_OFF, SLATE
+from ui.config import NAVY, QUANTUM, PURPLE, BORDER, SECONDARY_TEXT, BAR_OFF, SLATE, NOISE_LEVELS
 from ui.grover_cache import grover_probs
 from ui.models import Settings
 from ui.styles import section_header, callout
@@ -106,9 +106,9 @@ def _noisy_circuit(qc, noisy_gates):
             out.append(Gate("CX noise", k, []), qubits)
     return out
 
-def _circuit_tab(s):
+def _noise_tab(s, ideal):
     with st.container(key="card_circuit_result"):
-        section_header(3, "Grover circuit with noise")
+        section_header(3, "Noise")
         qc = G.build(s.n, list(s.targets), s.iters, measure=True)
 
         has_gates = bool(s.noisy_gates)
@@ -121,13 +121,118 @@ def _circuit_tab(s):
         if not has_gates:
             st.caption("No noisy gates selected, so the circuit has no error boxes.")
         elif s.noise_p == 0:
-            st.caption("**U noise** or **CX noise** boxes mark where errors would be added. The noise level is "
-                       "'None (ideal)', so no errors are applied in this run.")
+            st.caption(
+                "Noise boxes mark where errors would be added. "
+                "The selected noise level is None (ideal), so no errors are applied."
+            )
         else:
-            gates = " and ".join(g.upper() for g in s.noisy_gates)
-            st.caption(f"Each **U noise** or **CX noise** box marks a depolarizing error "
-                f"(p = {s.noise_p}) added after that type of gate. Gates without a "
-                "noise box are perfect.")
+            st.caption(
+                f"Noise is applied after the selected gates "
+                f"({' + '.join(g.upper() for g in s.noisy_gates)}), "
+                f"with depolarizing probability p = {s.noise_p}."
+            )
+
+        # ---------- Noise graph and table ----------
+        gates = tuple(s.noisy_gates)
+        gate_name = " + ".join(g.upper() for g in gates) if gates else "No noisy gates"
+
+        rows = []
+        noisy_successes = []
+
+        for name, p in NOISE_LEVELS.items():
+            _, noisy = grover_probs(
+                s.n, s.targets, s.iters, s.shots, p, gates
+            )
+
+            noisy_successes.append(noisy)
+
+            rows.append({
+                "Noise level": name,
+                "Noise probability": p,
+                "Gate configuration": gate_name,
+                "Ideal success (%)": round(ideal * 100, 2),
+                "Noisy success (%)": round(noisy * 100, 2),
+                "Difference (%)": round((ideal - noisy) * 100, 2),
+            })
+
+        df = pd.DataFrame(rows)
+
+        labels = [
+            "None\n(ideal)" if p == 0 else f"{name}\n({p:g})"
+            for name, p in NOISE_LEVELS.items()
+        ]
+        x = np.arange(len(labels))
+
+        # Keep the ideal baseline separate from the noisy results.
+        # Skip the p=0 data point so it does not visually duplicate the baseline.
+        plot_x = x[1:]
+        plot_y = np.array(noisy_successes[1:]) * 100
+
+        if set(gates) == {"u", "cx"}:
+            line_color, marker = "#2563EB", "o"
+        elif gates == ("u",):
+            line_color, marker = "#24AF27", "^"
+        elif gates == ("cx",):
+            line_color, marker = "#8B5CF6", "s"
+        else:
+            line_color, marker = "#101B32", "o"
+
+        targets = ", ".join(map(str, sorted(s.targets)))
+
+        # Plain matplotlib look (white box, full frame, default fonts), not the dashboard theme.
+        with plt.style.context("default"):
+            fig, ax = plt.subplots(figsize=(8, 4.6), dpi=200)
+
+            if len(plot_x):
+                ax.plot(
+                    plot_x,
+                    plot_y,
+                    marker + "-",
+                    color=line_color,
+                    label=f"{gate_name} noisy",
+                )
+
+            ax.axhline(
+                ideal * 100,
+                ls="--",
+                color="#101B32",
+                lw=1,
+                label=f"Theoretical ideal ({ideal * 100:.2f}%)",
+            )
+
+            ax.axhline(
+                100 / s.N,
+                ls=":",
+                color="#94A3B8",
+                lw=1.2,
+                label=f"Random guess (1/N = {100 / s.N:.2f}%)",
+            )
+
+            ax.set_title(
+                f"Effect of gate noise on Grover search "
+                f"(n = {s.n}, target = {targets}, "
+                f"{s.iters} iterations, {s.shots} shots)",
+                fontsize=9.5,
+            )
+            ax.set_xlabel("Noise level (depolarizing probability p)")
+            ax.set_ylabel("Target success probability (%)")
+            ax.set_xticks(x)
+            ax.set_xticklabels(labels)
+            ax.set_ylim(0, 105)
+            ax.set_xlim(-0.2, len(labels) - 0.8)
+            ax.grid(alpha=0.3)
+            ax.legend(loc="best", fontsize=8)
+
+            fig.tight_layout()
+            st.pyplot(fig, width="stretch")
+            plt.close(fig)
+
+        st.dataframe(df, hide_index=True, width="stretch")
+        st.caption(
+            "The graph and table use the gate selection from the settings. "
+            "The dashed line shows theoretical ideal success; the dotted line "
+            "shows random-guess probability."
+        )
 
 
 def _compare_tab(s, run, expected, worst, success, ideal):
@@ -220,12 +325,12 @@ def render_results(s: Settings) -> None:
             st.metric("Target", best)
 
     st.write("")
-    t1, t2, t3, t4 = st.tabs(["Classical", "Grover", "Noise Circuit", "Comparison"])
+    t1, t2, t3, t4 = st.tabs(["Classical", "Grover", "Noise", "Comparison"])
     with t1:
         _classical_tab(s, run, expected, worst)
     with t2:
         _grover_tab(s, probs, success, ideal)
     with t3:
-        _circuit_tab(s)
+        _noise_tab(s, ideal)
     with t4:
         _compare_tab(s, run, expected, worst, success, ideal)
