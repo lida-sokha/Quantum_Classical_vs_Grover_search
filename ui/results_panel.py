@@ -137,14 +137,22 @@ def _noise_tab(s, ideal):
         gate_name = " + ".join(g.upper() for g in gates) if gates else "No noisy gates"
 
         rows = []
-        noisy_successes = []
+        plot_x = []
+        plot_y = []
 
-        for name, p in NOISE_LEVELS.items():
+        for i, (name, p) in enumerate(NOISE_LEVELS.items()):
+            # Only the noise level chosen in Step 2 is shown
+            if abs(p - s.noise_p) > 1e-12:
+                continue
+
             _, noisy = grover_probs(
                 s.n, s.targets, s.iters, s.shots, p, gates
             )
 
-            noisy_successes.append(noisy)
+            # p = 0 is the ideal baseline, so it is not drawn as a noisy point
+            if p > 0:
+                plot_x.append(i)
+                plot_y.append(noisy * 100)
 
             rows.append({
                 "Noise level": name,
@@ -162,11 +170,6 @@ def _noise_tab(s, ideal):
             for name, p in NOISE_LEVELS.items()
         ]
         x = np.arange(len(labels))
-
-        # Keep the ideal baseline separate from the noisy results.
-        # Skip the p=0 data point so it does not visually duplicate the baseline.
-        plot_x = x[1:]
-        plot_y = np.array(noisy_successes[1:]) * 100
 
         if set(gates) == {"u", "cx"}:
             line_color, marker = "#2563EB", "o"
@@ -191,6 +194,9 @@ def _noise_tab(s, ideal):
                     color=line_color,
                     label=f"{gate_name} noisy",
                 )
+                for px, py in zip(plot_x, plot_y):
+                    ax.annotate(f"{py:.1f}%", (px, py), textcoords="offset points",
+                                xytext=(0, 9), ha="center", fontsize=8)
 
             ax.axhline(
                 ideal * 100,
@@ -229,7 +235,7 @@ def _noise_tab(s, ideal):
 
         st.dataframe(df, hide_index=True, width="stretch")
         st.caption(
-            "The graph and table use the gate selection from the settings. "
+            "The graph and table use the gate and noise level selected in Step 2. "
             "The dashed line shows theoretical ideal success; the dotted line "
             "shows random-guess probability."
         )
