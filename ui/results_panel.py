@@ -195,7 +195,7 @@ def _noise_tab(s, ideal):
                     label=f"{gate_name} noisy",
                 )
                 for px, py in zip(plot_x, plot_y):
-                    ax.annotate(f"{py:.1f}%", (px, py), textcoords="offset points",
+                    ax.annotate(f"{py:.2f}%", (px, py), textcoords="offset points",
                                 xytext=(0, 9), ha="center", fontsize=8)
 
             ax.axhline(
