@@ -89,5 +89,14 @@ Then open http://localhost:8501
 - Only a basic depolarizing noise model
 - Covers Grover's Algorithm only
 
+## AI Declaration
+ChatGPT was used in this project for the following purposes:
+- Suggesting improvements to the structure and organization of the code
+- Explaining error messages and helping with debugging
+- Debugging errors in the Qiskit noise model and Streamlit state handling
+
+All AI-assisted output was reviewed, tested and edited by Group 4, who are
+responsible for the final submission.
+
 ## Author
 Group 4, Quantum Computing, 2026
